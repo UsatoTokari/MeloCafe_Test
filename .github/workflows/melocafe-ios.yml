@@ -12,8 +12,8 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Устанавливаем инструменты сборки (ninja, cmake, nasm)
-        run: brew install ninja cmake nasm
+      - name: Устанавливаем инструменты и MoltenVK
+        run: brew install ninja cmake nasm molten-vk
 
       - name: Конфигурация CMake для iOS
         run: |
@@ -23,7 +23,9 @@ jobs:
             -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 \
             -DENABLE_VCPKG=ON \
             -DVCPKG_TARGET_TRIPLET=arm64-ios \
-            -DBUILD_TESTING=OFF
+            -DBUILD_TESTING=OFF \
+            -DZARCHIVE_BUILD_TOOLS=OFF \
+            -DCMAKE_PREFIX_PATH=$(brew --prefix molten-vk)
 
       - name: Компиляция Release-сборки
         run: |
