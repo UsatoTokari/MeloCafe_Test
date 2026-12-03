@@ -1,0 +1,45 @@
+name: Build MeloCafe iOS
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Скачиваем исходники и зависимости
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Устанавливаем инструменты сборки (ninja, cmake, nasm)
+        run: brew install ninja cmake nasm
+
+      - name: Конфигурация CMake для iOS
+        run: |
+          cmake -B build -G Xcode \
+            -DCMAKE_SYSTEM_NAME=iOS \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 \
+            -DENABLE_VCPKG=ON \
+            -DVCPKG_TARGET_TRIPLET=arm64-ios \
+            -DBUILD_TESTING=OFF
+
+      - name: Компиляция Release-сборки
+        run: |
+          cmake --build build --config Release -- -sdk iphoneos \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Упаковка в .ipa
+        run: |
+          mkdir -p Payload
+          find build -name "*.app" -maxdepth 4 -exec cp -r {} Payload/ \;
+          zip -r MeloCafe.ipa Payload
+
+      - name: Загрузка готового .ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: MeloCafe-iOS-IPA
+          path: MeloCafe.ipa
