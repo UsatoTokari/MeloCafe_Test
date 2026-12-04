@@ -17,11 +17,14 @@ jobs:
 
       - name: Скачиваем iOS-версию MoltenVK
         run: |
-          curl -L https://github.com -o MoltenVK.tar
-          tar -xf MoltenVK.tar
+          URL=$(curl -s https://github.com | grep "browser_download_url.*tar.gz" | cut -d '"' -f 4 | head -n 1)
+          curl -L "$URL" -o MoltenVK.tar.gz
+          tar -xzf MoltenVK.tar.gz
           mkdir -p ios_deps
           find MoltenVK -name "libMoltenVK.dylib" -path "*ios*" -exec cp {} ios_deps/ \; || true
           find MoltenVK -name "MoltenVK.xcframework" -exec cp -r {} ios_deps/ \; || true
+          ls -la ios_deps/
+
 
       - name: Фиксим ошибку ZArchive и настраиваем CMake для iOS
         run: |
