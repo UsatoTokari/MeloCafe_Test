@@ -76,7 +76,7 @@ jobs:
               exit 1
             }
 
-      - name: Упаковка в .ipa и подпись для TrollStore
+      - name: Упаковка в .ipa и подпись для TrollStore (iOS 15 + JIT)
         run: |
           mkdir -p Payload
           find build -name "*.app" -exec cp -r {} Payload/ \;
@@ -84,17 +84,31 @@ jobs:
             echo "ОШИБКА: папка Payload пуста, .app не найден!"
             exit 1
           fi
-          # Удаляем расширение MemoryHelper из бандла, так как оно только для iOS 18+ и ломает установку на iOS 15
           rm -rf Payload/*.app/PlugIns
-          ENT=$(find MeloCafe -name "*.entitlements" | head -n 1)
-          echo "Найден файл прав: $ENT"
-          if [ -n "$ENT" ]; then
-            codesign --force --deep --sign - --entitlements "$ENT" Payload/*.app
-          else
-            codesign --force --deep --sign - Payload/*.app
-          fi
+
+          # Принудительно ставим MinimumOSVersion 15.0 в Info.plist внутри собранного .app
+          /usr/libexec/PlistBuddy -c "Set :MinimumOSVersion 15.0" Payload/*.app/Info.plist || true
+
+          # Создаём правильные права для TrollStore (включает кнопку Open with JIT и повышенный лимит памяти)
+          cat << 'EOF' > trollstore.entitlements
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://apple.com">
+          <plist version="1.0">
+          <dict>
+              <key>get-task-allow</key>
+              <true/>
+              <key>com.apple.developer.kernel.increased-memory-limit</key>
+              <true/>
+              <key>com.apple.developer.kernel.extended-virtual-addressing</key>
+              <true/>
+          </dict>
+          </plist>
+          EOF
+
+          codesign --force --deep --sign - --entitlements trollstore.entitlements Payload/*.app
           zip -r MeloCafe-1.2-iOS15.ipa Payload
           ls -lh MeloCafe-1.2-iOS15.ipa
+
 
       - name: Загрузка готового .ipa
         uses: actions/upload-artifact@v4
