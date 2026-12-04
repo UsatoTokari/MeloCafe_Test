@@ -86,7 +86,8 @@ jobs:
           fi
           rm -rf Payload/*.app/PlugIns
 
-          # Принудительно ставим MinimumOSVersion 15.0 в Info.plist внутри собранного .app
+          # Исправляем кривой Bundle ID и ставим MinimumOSVersion 15.0 в Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.stossy11.melocafe" Payload/*.app/Info.plist
           /usr/libexec/PlistBuddy -c "Set :MinimumOSVersion 15.0" Payload/*.app/Info.plist || true
 
           # Создаём правильные права для TrollStore (включает кнопку Open with JIT и повышенный лимит памяти)
