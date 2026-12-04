@@ -67,16 +67,21 @@ jobs:
               exit 1
             }
 
-      - name: Упаковка в .ipa и ad-hoc подпись для TrollStore
+      - name: Упаковка в .ipa и подпись для TrollStore
         run: |
           mkdir -p Payload
           find build -name "*.app" -exec cp -r {} Payload/ \;
-          ls -lh Payload/
           if [ -z "$(ls -A Payload)" ]; then
             echo "ОШИБКА: папка Payload пуста, .app не найден!"
             exit 1
           fi
-          codesign --force --deep --sign - Payload/*.app
+          ENT=$(find MeloCafe -name "*.entitlements" | head -n 1)
+          echo "Найден файл прав: $ENT"
+          if [ -n "$ENT" ]; then
+            codesign --force --deep --sign - --entitlements "$ENT" Payload/*.app
+          else
+            codesign --force --deep --sign - Payload/*.app
+          fi
           zip -r MeloCafe-1.2.ipa Payload
           ls -lh MeloCafe-1.2.ipa
 
