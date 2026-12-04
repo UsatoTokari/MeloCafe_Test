@@ -40,10 +40,10 @@ jobs:
               lines = f.readlines()
           new_lines = []
           for line in lines:
-              if "displayRegistration" in line or "registerSceneAccessory" in line or "registration." in line:
-                  new_lines.append("// " + line)
-              elif "[weak registration]" in line:
+              if "[weak registration]" in line:
                   new_lines.append(line.replace("[weak registration]", "[]"))
+              elif "displayRegistration" in line or "registerSceneAccessory" in line or "registration" in line:
+                  new_lines.append("// " + line)
               else:
                   new_lines.append(line)
           with open(path, "w") as f:
