@@ -38,7 +38,7 @@ jobs:
               exit 1
             }
 
-      - name: Собираем iOS-приложение под iOS 15
+      - name: Собираем iOS-приложение с поддержкой iOS 15.0
         run: |
           python3 -c '
           path = "MeloCafe/MeloCafe/UI/MeloCafeApp.swift"
@@ -55,16 +55,18 @@ jobs:
           with open(path, "w") as f:
               f.writelines(new_lines)
           '
+          # Понижаем версию iOS в project.pbxproj до 15.0, но сохраняем 18.0 для MemoryHelper
+          sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = 16\.[0-9];/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g' MeloCafe/MeloCafe.xcodeproj/project.pbxproj
+          sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = 17\.[0-9];/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g' MeloCafe/MeloCafe.xcodeproj/project.pbxproj
+          
           cd MeloCafe
           PROJ=$(find . -maxdepth 2 -name "*.xcodeproj" | head -n 1)
-          echo "Найден проект: $PROJ"
           set -o pipefail
           xcodebuild -project "$PROJ" \
             -scheme MeloCafe \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath ../build/MeloCafeApp \
-            IPHONEOS_DEPLOYMENT_TARGET=15.0 \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
@@ -82,6 +84,8 @@ jobs:
             echo "ОШИБКА: папка Payload пуста, .app не найден!"
             exit 1
           fi
+          # Удаляем расширение MemoryHelper из бандла, так как оно только для iOS 18+ и ломает установку на iOS 15
+          rm -rf Payload/*.app/PlugIns
           ENT=$(find MeloCafe -name "*.entitlements" | head -n 1)
           echo "Найден файл прав: $ENT"
           if [ -n "$ENT" ]; then
