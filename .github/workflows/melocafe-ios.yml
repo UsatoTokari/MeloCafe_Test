@@ -13,18 +13,9 @@ jobs:
           submodules: recursive
 
       - name: Устанавливаем инструменты сборки
-        run: brew install ninja cmake nasm
+        run: brew install ninja cmake nasm pkg-config
 
-      - name: Скачиваем iOS-версию MoltenVK
-        run: |
-          curl -fL "https://github.com" -o MoltenVK.tar
-          tar -xf MoltenVK.tar
-          mkdir -p ios_deps
-          find MoltenVK -name "libMoltenVK.dylib" -path "*ios*" -exec cp {} ios_deps/ \; || true
-          find MoltenVK -name "MoltenVK.xcframework" -exec cp -r {} ios_deps/ \; || true
-          ls -la ios_deps/
-
-      - name: Фиксим ошибку ZArchive и настраиваем CMake для iOS
+      - name: Фиксим ZArchive и настраиваем CMake для iOS
         run: |
           sed -i '' 's/install(TARGETS zarchiveTool/# install(TARGETS zarchiveTool/g' dependencies/ZArchive/CMakeLists.txt
           cmake -B build -G Xcode \
@@ -34,8 +25,7 @@ jobs:
             -DENABLE_VCPKG=ON \
             -DVCPKG_OVERLAY_TRIPLETS="${{ github.workspace }}/triplets" \
             -DVCPKG_TARGET_TRIPLET=arm64-ios \
-            -DMOLTENVK_LIBRARY="${{ github.workspace }}/ios_deps/libMoltenVK.dylib" \
-            -DCMAKE_PREFIX_PATH="${{ github.workspace }}/ios_deps" \
+            -DVCPKG_MANIFEST_FEATURES="ios" \
             -DBUILD_TESTING=OFF
 
       - name: Компиляция Release-сборки
