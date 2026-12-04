@@ -1,4 +1,4 @@
-name: Build MeloCafe iOS
+name: Build MeloCafe 1.2 iOS
 
 on:
   workflow_dispatch:
@@ -12,20 +12,30 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Устанавливаем инструменты и MoltenVK
-        run: brew install ninja cmake nasm molten-vk
+      - name: Устанавливаем инструменты сборки
+        run: brew install ninja cmake nasm
 
-      - name: Конфигурация CMake для iOS
+      - name: Скачиваем iOS-версию MoltenVK
         run: |
+          curl -L https://github.com -o MoltenVK.tar
+          tar -xf MoltenVK.tar
+          mkdir -p ios_deps
+          find MoltenVK -name "libMoltenVK.dylib" -path "*ios*" -exec cp {} ios_deps/ \; || true
+          find MoltenVK -name "MoltenVK.xcframework" -exec cp -r {} ios_deps/ \; || true
+
+      - name: Фиксим ошибку ZArchive и настраиваем CMake для iOS
+        run: |
+          sed -i '' 's/install(TARGETS zarchiveTool/# install(TARGETS zarchiveTool/g' dependencies/ZArchive/CMakeLists.txt
           cmake -B build -G Xcode \
             -DCMAKE_SYSTEM_NAME=iOS \
             -DCMAKE_OSX_ARCHITECTURES=arm64 \
-            -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 \
             -DENABLE_VCPKG=ON \
+            -DVCPKG_OVERLAY_TRIPLETS="${{ github.workspace }}/triplets" \
             -DVCPKG_TARGET_TRIPLET=arm64-ios \
-            -DBUILD_TESTING=OFF \
-            -DZARCHIVE_BUILD_TOOLS=OFF \
-            -DCMAKE_PREFIX_PATH=$(brew --prefix molten-vk)
+            -DMOLTENVK_LIBRARY="${{ github.workspace }}/ios_deps/libMoltenVK.dylib" \
+            -DCMAKE_PREFIX_PATH="${{ github.workspace }}/ios_deps" \
+            -DBUILD_TESTING=OFF
 
       - name: Компиляция Release-сборки
         run: |
@@ -38,10 +48,10 @@ jobs:
         run: |
           mkdir -p Payload
           find build -name "*.app" -maxdepth 4 -exec cp -r {} Payload/ \;
-          zip -r MeloCafe.ipa Payload
+          zip -r MeloCafe-1.2.ipa Payload
 
       - name: Загрузка готового .ipa
         uses: actions/upload-artifact@v4
         with:
-          name: MeloCafe-iOS-IPA
-          path: MeloCafe.ipa
+          name: MeloCafe-1.2-iOS
+          path: MeloCafe-1.2.ipa
