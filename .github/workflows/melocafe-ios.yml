@@ -31,7 +31,7 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO
-
+            
       - name: Собираем iOS-приложение из папки MeloCafe
         run: |
           python3 -c '
@@ -39,11 +39,8 @@ jobs:
           with open(path, "r") as f:
               lines = f.readlines()
           new_lines = []
-          skip = False
           for line in lines:
-              if "displayRegistration" in line or "registerSceneAccessory" in line:
-                  new_lines.append("// " + line)
-              elif "registration." in line:
+              if "displayRegistration" in line or "registerSceneAccessory" in line or "registration." in line:
                   new_lines.append("// " + line)
               else:
                   new_lines.append(line)
@@ -53,18 +50,20 @@ jobs:
           cd MeloCafe
           PROJ=$(find . -maxdepth 2 -name "*.xcodeproj" | head -n 1)
           echo "Найден проект: $PROJ"
+          set -o pipefail
           xcodebuild -project "$PROJ" \
             -scheme MeloCafe \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath ../build/MeloCafeApp \
-            LIBRARY_SEARCH_PATHS="$(inherited) ${{ github.workspace }}/build/Release-iphoneos ${{ github.workspace }}/build/vcpkg_installed/arm64-ios/lib" \
-            HEADER_SEARCH_PATHS="$(inherited) ${{ github.workspace }}/src ${{ github.workspace }}/build/vcpkg_installed/arm64-ios/include" \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
-            build
-
+            build | tee ../xcode.log || {
+              echo "=== ОШИБКИ XCODE ==="
+              grep -i "error:" ../xcode.log | tail -n 30
+              exit 1
+            }
 
       - name: Упаковка в .ipa и проверка
         run: |
