@@ -67,7 +67,7 @@ jobs:
               exit 1
             }
 
-      - name: Упаковка в .ipa и проверка
+      - name: Упаковка в .ipa и ad-hoc подпись для TrollStore
         run: |
           mkdir -p Payload
           find build -name "*.app" -exec cp -r {} Payload/ \;
@@ -76,6 +76,7 @@ jobs:
             echo "ОШИБКА: папка Payload пуста, .app не найден!"
             exit 1
           fi
+          codesign --force --deep --sign - Payload/*.app
           zip -r MeloCafe-1.2.ipa Payload
           ls -lh MeloCafe-1.2.ipa
 
