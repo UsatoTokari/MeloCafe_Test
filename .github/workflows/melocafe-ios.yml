@@ -15,7 +15,7 @@ jobs:
       - name: Устанавливаем инструменты сборки
         run: brew install ninja cmake nasm pkg-config
 
-      - name: Фиксим ZArchive и настраиваем CMake для iOS
+      - name: Собираем C++ ядро через CMake
         run: |
           sed -i '' 's/install(TARGETS zarchiveTool/# install(TARGETS zarchiveTool/g' dependencies/ZArchive/CMakeLists.txt
           cmake -B build -G Xcode \
@@ -27,19 +27,37 @@ jobs:
             -DVCPKG_TARGET_TRIPLET=arm64-ios \
             -DVCPKG_MANIFEST_FEATURES="ios" \
             -DBUILD_TESTING=OFF
-
-      - name: Компиляция Release-сборки
-        run: |
           cmake --build build --config Release -- -sdk iphoneos \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO
 
-      - name: Упаковка в .ipa
+      - name: Собираем iOS-приложение из папки MeloCafe
+        run: |
+          cd MeloCafe
+          PROJ=$(find . -maxdepth 2 -name "*.xcodeproj" | head -n 1)
+          echo "Найден проект: $PROJ"
+          xcodebuild -project "$PROJ" \
+            -scheme MeloCafe \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath ../build/MeloCafeApp \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Упаковка в .ipa и проверка
         run: |
           mkdir -p Payload
-          find build -name "*.app" -maxdepth 4 -exec cp -r {} Payload/ \;
+          find build -name "*.app" -exec cp -r {} Payload/ \;
+          ls -lh Payload/
+          if [ -z "$(ls -A Payload)" ]; then
+            echo "ОШИБКА: папка Payload пуста, .app не найден!"
+            exit 1
+          fi
           zip -r MeloCafe-1.2.ipa Payload
+          ls -lh MeloCafe-1.2.ipa
 
       - name: Загрузка готового .ipa
         uses: actions/upload-artifact@v4
