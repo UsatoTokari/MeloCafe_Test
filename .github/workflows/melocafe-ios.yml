@@ -1,11 +1,11 @@
-name: Build MeloCafe 1.2 iOS
+name: Build MeloCafe 1.2 iOS 15
 
 on:
   workflow_dispatch:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - name: Скачиваем исходники и зависимости
         uses: actions/checkout@v4
@@ -15,24 +15,30 @@ jobs:
       - name: Устанавливаем инструменты сборки
         run: brew install ninja cmake nasm pkg-config
 
-      - name: Собираем C++ ядро через CMake
+      - name: Собираем C++ ядро под iOS 15
         run: |
           sed -i '' 's/install(TARGETS zarchiveTool/# install(TARGETS zarchiveTool/g' dependencies/ZArchive/CMakeLists.txt
           cmake -B build -G Xcode \
             -DCMAKE_SYSTEM_NAME=iOS \
             -DCMAKE_OSX_ARCHITECTURES=arm64 \
-            -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 \
             -DENABLE_VCPKG=ON \
             -DVCPKG_OVERLAY_TRIPLETS="${{ github.workspace }}/triplets" \
             -DVCPKG_TARGET_TRIPLET=arm64-ios \
             -DVCPKG_MANIFEST_FEATURES="ios" \
             -DBUILD_TESTING=OFF
+          set -o pipefail
           cmake --build build --config Release -- -sdk iphoneos \
+            IPHONEOS_DEPLOYMENT_TARGET=15.0 \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO
-            
-      - name: Собираем iOS-приложение из папки MeloCafe
+            CODE_SIGNING_ALLOWED=NO | tee cmake.log || {
+              echo "=== ОШИБКИ CMAKE ==="
+              grep -i "error:" cmake.log | tail -n 30
+              exit 1
+            }
+
+      - name: Собираем iOS-приложение под iOS 15
         run: |
           python3 -c '
           path = "MeloCafe/MeloCafe/UI/MeloCafeApp.swift"
@@ -58,6 +64,7 @@ jobs:
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath ../build/MeloCafeApp \
+            IPHONEOS_DEPLOYMENT_TARGET=15.0 \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
@@ -82,11 +89,11 @@ jobs:
           else
             codesign --force --deep --sign - Payload/*.app
           fi
-          zip -r MeloCafe-1.2.ipa Payload
-          ls -lh MeloCafe-1.2.ipa
+          zip -r MeloCafe-1.2-iOS15.ipa Payload
+          ls -lh MeloCafe-1.2-iOS15.ipa
 
       - name: Загрузка готового .ipa
         uses: actions/upload-artifact@v4
         with:
-          name: MeloCafe-1.2-iOS
-          path: MeloCafe-1.2.ipa
+          name: MeloCafe-1.2-iOS15
+          path: MeloCafe-1.2-iOS15.ipa
